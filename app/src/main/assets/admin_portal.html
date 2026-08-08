@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Armon Egg Farm - Remote Admin Console</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-400 flex items-center justify-center shadow-lg shadow-amber-500/20">
+                    <span class="text-xl">🥚</span>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight bg-gradient-to-r from-amber-400 to-yellow-200 bg-clip-text text-transparent">Armon Egg Farm</h1>
+                    <p class="text-xs text-slate-400 font-medium">Remote Cloud Admin Website</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <!-- Sync Status Indicator -->
+                <div id="syncIndicator" class="flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700">
+                    <span class="relative flex h-2 w-2">
+                        <span id="syncDotPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span id="syncDot" class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span id="syncStatusText" class="text-xs font-semibold text-slate-300">Not Connected</span>
+                </div>
+
+                <!-- Export/Download Webpage Button -->
+                <button onclick="downloadSelf()" class="p-2 bg-slate-800 hover:bg-slate-700 text-amber-400 rounded-lg border border-slate-700 transition duration-150" title="Download standalone HTML file to run offline or share">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Room Setup Dialog / Overlay (Shown when not connected) -->
+    <div id="connectionOverlay" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 md:p-8 shadow-2xl relative overflow-hidden">
+            <div class="absolute -right-12 -top-12 w-40 h-40 bg-amber-500/10 rounded-full blur-2xl"></div>
+            <div class="absolute -left-12 -bottom-12 w-40 h-40 bg-blue-500/10 rounded-full blur-2xl"></div>
+
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-400 flex items-center justify-center mx-auto mb-4 border border-amber-500/20">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-100">Connect to Farm Room</h2>
+                <p class="text-sm text-slate-400 mt-1">Enter your Sync Room ID configured in the app settings to load your farm data remotely.</p>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label for="roomIdInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Sync Room ID</label>
+                    <input type="text" id="roomIdInput" placeholder="e.g. armon_default" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-slate-100 placeholder-slate-600 focus:outline-none focus:border-amber-500 transition duration-150 text-center font-bold tracking-wide text-base">
+                </div>
+
+                <div>
+                    <label for="serverUrlInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Supabase / Server Endpoint URL</label>
+                    <input type="text" id="serverUrlInput" placeholder="https://jxyqsmoicvagjfkyqnbs.supabase.co/rest/v1/" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 placeholder-slate-600 focus:outline-none focus:border-amber-500 transition duration-150 text-xs font-mono">
+                </div>
+
+                <div>
+                    <label for="apiKeyInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Supabase API Key (Optional)</label>
+                    <input type="password" id="apiKeyInput" placeholder="Anon or Service Key" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-100 placeholder-slate-600 focus:outline-none focus:border-amber-500 transition duration-150 text-xs font-mono">
+                </div>
+
+                <button onclick="connectToRoom()" id="connectBtn" class="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold py-3 px-4 rounded-xl shadow-lg shadow-amber-500/10 hover:shadow-amber-500/20 transition duration-150 flex items-center justify-center">
+                    <span id="connectBtnText">Connect & Load Data</span>
+                    <svg id="connectSpinner" class="animate-spin ml-2 h-5 w-5 text-slate-950 hidden" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="mt-6 pt-6 border-t border-slate-800/60 text-center">
+                <p class="text-xs text-slate-500">The Room ID must match the value set under the <b>Remote Control</b> section of your Armon Egg Farm settings.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace (Hidden until connected) -->
+    <div id="mainWorkspace" class="flex-1 flex flex-col md:flex-row hidden">
+        
+        <!-- Left Sidebar Navigation -->
+        <nav class="w-full md:w-64 border-b md:border-b-0 md:border-r border-slate-800 bg-slate-900/50 flex flex-row md:flex-col p-4 space-x-2 md:space-x-0 md:space-y-1.5 overflow-x-auto md:overflow-x-visible">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="flex items-center space-x-3 px-4 py-3 rounded-xl font-semibold text-sm transition duration-150 whitespace-nowrap bg-amber-500/10 text-amber-400 border border-amber-500/20 w-full">
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                <span>Dashboard</span>
+            </button>
+            <button onclick="switchTab('orders')" id="tab-orders" class="flex items-center space-x-3 px-4 py-3 rounded-xl font-semibold text-sm transition duration-150 whitespace-nowrap text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 w-full">
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+                <span>Orders</span>
+                <span id="pendingOrdersBadge" class="ml-auto bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full text-[10px] font-bold hidden">0</span>
+            </button>
+            <button onclick="switchTab('batches')" id="tab-batches" class="flex items-center space-x-3 px-4 py-3 rounded-xl font-semibold text-sm transition duration-150 whitespace-nowrap text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 w-full">
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                <span>Chicken Batches</span>
+            </button>
+            <button onclick="switchTab('catalog')" id="tab-catalog" class="flex items-center space-x-3 px-4 py-3 rounded-xl font-semibold text-sm transition duration-150 whitespace-nowrap text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 w-full">
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <span>Product Catalog</span>
+            </button>
+            <button onclick="switchTab('settings')" id="tab-settings" class="flex items-center space-x-3 px-4 py-3 rounded-xl font-semibold text-sm transition duration-150 whitespace-nowrap text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 w-full">
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                <span>Config Settings</span>
+            </button>
+
+            <!-- Bottom Info in Sidebar -->
+            <div class="hidden md:flex flex-col mt-auto pt-6 border-t border-slate-800/60 text-slate-500 text-xs">
+                <p>Connected Room:</p>
+                <p id="connectedRoomLabel" class="font-bold text-amber-500 mt-1 uppercase tracking-wide truncate"></p>
+                <button onclick="disconnect()" class="mt-4 py-2 px-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-lg text-xs font-semibold text-center transition duration-150">
+                    Change Room
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 p-6 md:p-8 max-w-7xl mx-auto w-full overflow-y-auto">
+            
+            <!-- SECTION 1: DASHBOARD -->
+            <section id="sec-dashboard" class="space-y-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-2xl font-bold tracking-tight text-slate-100">Farm Overview</h3>
+                        <p class="text-sm text-slate-400">Key performance metrics computed from current remote synchronization state.</p>
+                    </div>
+                    <button onclick="fetchRemoteData(true)" class="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-4 py-2 rounded-xl text-sm font-semibold transition duration-150">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 15H19"></path></svg>
+                        <span>Refresh Stats</span>
+                    </button>
+                </div>
+
+                <!-- Stats Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Approved Revenue -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 relative overflow-hidden">
+                        <div class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Total Revenue</div>
+                        <div id="statRevenue" class="text-3xl font-extrabold text-emerald-400 mt-2">0.00 Birr</div>
+                        <p class="text-[11px] text-slate-500 mt-1">From approved remote orders</p>
+                    </div>
+
+                    <!-- Orders Approved/Total -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 relative overflow-hidden">
+                        <div class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Approved Orders</div>
+                        <div id="statOrders" class="text-3xl font-extrabold text-slate-100 mt-2">0 / 0</div>
+                        <p class="text-[11px] text-slate-500 mt-1">Orders confirmed by admin</p>
+                    </div>
+
+                    <!-- Active Poultry Count -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 relative overflow-hidden">
+                        <div class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Active Poultry</div>
+                        <div id="statPoultry" class="text-3xl font-extrabold text-amber-400 mt-2">0 birds</div>
+                        <p class="text-[11px] text-slate-500 mt-1">Across all chicken batches</p>
+                    </div>
+
+                    <!-- Mortality Rate -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 relative overflow-hidden">
+                        <div class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Avg. Mortality Rate</div>
+                        <div id="statMortality" class="text-3xl font-extrabold mt-2 text-slate-100">0.0%</div>
+                        <p class="text-[11px] text-slate-500 mt-1">Aggregated loss percentage</p>
+                    </div>
+                </div>
+
+                <!-- Alarm Messages banner if mortality is high -->
+                <div id="mortalityAlarmBanner" class="bg-red-500/10 border border-red-500/20 rounded-2xl p-4 flex items-start space-x-3 text-red-400 hidden">
+                    <svg class="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                    <div>
+                        <h4 class="font-bold text-sm">Critical Mortality Threshold Triggered!</h4>
+                        <p class="text-xs text-red-400/80 mt-1">One or more chicken batches exceed your configured mortality threshold alarm limit. Please check the batches status immediately.</p>
+                    </div>
+                </div>
+
+                <!-- Fast Actions Block -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+                        <h4 class="font-bold text-slate-100 mb-4">Quick Room Configuration</h4>
+                        <div class="grid grid-cols-2 gap-4 text-sm">
+                            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80">
+                                <span class="text-xs text-slate-500 uppercase tracking-wider font-semibold">Admin Passcode</span>
+                                <div id="quickPasscode" class="font-bold text-slate-200 mt-1 text-base">----</div>
+                            </div>
+                            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80">
+                                <span class="text-xs text-slate-500 uppercase tracking-wider font-semibold">Delivery Fee</span>
+                                <div id="quickDeliveryFee" class="font-bold text-slate-200 mt-1 text-base">0.00</div>
+                            </div>
+                            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80">
+                                <span class="text-xs text-slate-500 uppercase tracking-wider font-semibold">Telebirr Merchant ID</span>
+                                <div id="quickTelebirr" class="font-bold text-slate-200 mt-1 text-sm truncate">--</div>
+                            </div>
+                            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80">
+                                <span class="text-xs text-slate-500 uppercase tracking-wider font-semibold">CBE Account</span>
+                                <div id="quickCbe" class="font-bold text-slate-200 mt-1 text-sm truncate">--</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
+                        <div>
+                            <h4 class="font-bold text-slate-100 mb-2">Remote Admin Portal</h4>
+                            <p class="text-xs text-slate-400 leading-relaxed">This website reads and writes config and orders in real-time. Changes are pushed directly to the cloud and pulled by customer devices whenever they press "Pull Configuration" or place an order.</p>
+                        </div>
+                        <div class="mt-6 flex flex-col sm:flex-row gap-3">
+                            <button onclick="switchTab('orders')" class="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 px-4 rounded-xl text-xs text-center transition duration-150">
+                                Manage Orders List
+                            </button>
+                            <button onclick="switchTab('settings')" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 px-4 border border-slate-700 rounded-xl text-xs text-center transition duration-150">
+                                Edit Global Settings
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 2: ORDERS -->
+            <section id="sec-orders" class="space-y-6 hidden">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h3 class="text-2xl font-bold tracking-tight text-slate-100">Customer Orders</h3>
+                        <p class="text-sm text-slate-400">Review, approve, or reject purchase orders pushed by customer applications.</p>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <button onclick="syncAllOrdersToSharedBucket()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-4 py-2 rounded-xl text-sm transition duration-150">
+                            Push Updates to Cloud
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-wrap gap-3 items-center justify-between">
+                    <div class="flex space-x-2">
+                        <button onclick="filterOrders('all')" id="filter-all" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition duration-150">All</button>
+                        <button onclick="filterOrders('pending')" id="filter-pending" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-400 hover:text-slate-200 transition duration-150">Pending</button>
+                        <button onclick="filterOrders('approved')" id="filter-approved" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-400 hover:text-slate-200 transition duration-150">Approved</button>
+                        <button onclick="filterOrders('rejected')" id="filter-rejected" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-400 hover:text-slate-200 transition duration-150">Rejected</button>
+                    </div>
+                    <input type="text" id="orderSearch" oninput="searchOrders()" placeholder="Search customer or phone..." class="bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500 transition duration-150">
+                </div>
+
+                <!-- Orders Table Card -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-950/60 border-b border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                    <th class="p-4">Customer Info</th>
+                                    <th class="p-4">Items / Total</th>
+                                    <th class="p-4">Payment Reference</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ordersTableBody" class="divide-y divide-slate-800/50 text-sm">
+                                <!-- Dynamic entries -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="noOrdersMessage" class="text-center py-12 text-slate-500 hidden">
+                        <p class="text-lg">No orders matching the criteria.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 3: BATCHES -->
+            <section id="sec-batches" class="space-y-6 hidden">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-2xl font-bold tracking-tight text-slate-100">Poultry Batches</h3>
+                        <p class="text-sm text-slate-400">Monitor vaccination timelines, flock health, and record mortalities.</p>
+                    </div>
+                    <button onclick="openAddBatchModal()" class="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold px-4 py-2 rounded-xl text-sm transition duration-150 shadow-md">
+                        + Add New Batch
+                    </button>
+                </div>
+
+                <!-- Batches Grid -->
+                <div id="batchesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Dynamic batch cards -->
+                </div>
+            </section>
+
+            <!-- SECTION 4: PRODUCT CATALOG -->
+            <section id="sec-catalog" class="space-y-6 hidden">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-2xl font-bold tracking-tight text-slate-100">Product Store Catalog</h3>
+                        <p class="text-sm text-slate-400">Override default product titles, update pricing per item, and manage stock quantities.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="catalogContainer">
+                    <!-- Dynamic catalog items -->
+                </div>
+            </section>
+
+            <!-- SECTION 5: CONFIG SETTINGS -->
+            <section id="sec-settings" class="space-y-6 hidden">
+                <div>
+                    <h3 class="text-2xl font-bold tracking-tight text-slate-100">System Configuration</h3>
+                    <p class="text-sm text-slate-400">Configure global parameters, security passcode, and mobile money payout credentials.</p>
+                </div>
+
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-8 shadow-xl max-w-3xl space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Admin System Passcode -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Admin Panel Passcode</label>
+                            <input type="text" id="configPasscode" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-amber-500 transition font-mono tracking-widest text-lg">
+                        </div>
+
+                        <!-- Currency Selector -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Global Currency symbol</label>
+                            <input type="text" id="configCurrency" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-amber-500 transition">
+                        </div>
+
+                        <!-- Delivery Fee -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Flat Rate Delivery Fee</label>
+                            <input type="number" step="0.01" id="configDeliveryFee" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-amber-500 transition font-mono">
+                        </div>
+
+                        <!-- Mortality Threshold -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Mortality Threshold Alarm (%)</label>
+                            <input type="number" id="configMortalityThreshold" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-amber-500 transition font-mono">
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-800/60">
+
+                    <!-- Mobile Payments configuration -->
+                    <div class="space-y-4">
+                        <h4 class="font-bold text-sm text-amber-500 uppercase tracking-wide">Mobile Money Payout Configuration</h4>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Telebirr Merchant ID</label>
+                                <input type="text" id="configTelebirr" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-amber-500 transition font-mono">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">CBE Account Number</label>
+                                <input type="text" id="configCbe" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:border-amber-500 transition font-mono">
+                            </div>
+                        </div>
+
+                        <!-- Auto-Approve switch -->
+                        <div class="flex items-center justify-between p-4 bg-slate-950/80 border border-slate-800 rounded-xl mt-4">
+                            <div>
+                                <h5 class="text-sm font-semibold text-slate-200">Auto-Approve Payments</h5>
+                                <p class="text-xs text-slate-500 mt-1">If enabled, custom payment orders will bypass pending state instantly.</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="configAutoApprove" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-300 after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500 peer-checked:after:bg-slate-950"></div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 flex justify-end">
+                        <button onclick="saveConfigSettings()" class="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold py-3 px-8 rounded-xl shadow-lg transition duration-150">
+                            Save Global Configuration
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL 1: ADD BATCH -->
+    <div id="addBatchModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <h3 class="text-lg font-bold text-slate-100">Add Poultry Batch</h3>
+            
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Breed Name</label>
+                    <input type="text" id="newBatchBreed" placeholder="e.g. Bovans Brown" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-100 text-sm focus:outline-none focus:border-amber-500 transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Initial Flock Count</label>
+                    <input type="number" id="newBatchCount" placeholder="500" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-100 text-sm focus:outline-none focus:border-amber-500 transition font-mono">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Age (Weeks)</label>
+                    <input type="number" id="newBatchAge" placeholder="18" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-100 text-sm focus:outline-none focus:border-amber-500 transition font-mono">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Daily Feed Rate (Kg)</label>
+                    <input type="number" step="0.1" id="newBatchFeed" placeholder="62.5" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-100 text-sm focus:outline-none focus:border-amber-500 transition font-mono">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Health Status</label>
+                    <select id="newBatchHealth" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-100 text-sm focus:outline-none focus:border-amber-500 transition">
+                        <option value="health_good">Healthy</option>
+                        <option value="health_monitoring">Monitoring</option>
+                        <option value="health_critical">Critical Alert</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Vaccination Date</label>
+                    <input type="date" id="newBatchVaccine" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-100 text-sm focus:outline-none focus:border-amber-500 transition font-mono">
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-3 pt-2">
+                <button onclick="closeAddBatchModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-sm transition">Cancel</button>
+                <button onclick="submitNewBatch()" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg text-sm transition">Save Batch</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-amber-500 text-slate-950 font-bold px-5 py-3 rounded-xl shadow-2xl transition duration-300 translate-y-20 opacity-0 z-50"></div>
+
+    <footer class="border-t border-slate-900 bg-slate-950 py-4 text-center text-slate-600 text-xs mt-auto">
+        <p>&copy; 2026 Armon Egg Farm. All remote actions securely authenticated.</p>
+    </footer>
+
+    <!-- MAIN SCRIPT LOGIC -->
+    <script>
+        const DEFAULT_SUPABASE_URL = "https://jxyqsmoicvagjfkyqnbs.supabase.co/rest/v1/";
+        const DEFAULT_KVDB_URL = "https://kvdb.io/AnFvUdfK6mZqPqg4z3aP1o/";
+
+        let serverUrl = localStorage.getItem('armon_admin_server_url') || DEFAULT_SUPABASE_URL;
+        let apiKey = localStorage.getItem('armon_admin_api_key') || "sb_publishable_8Nm42oal1yLvKXb7K7bLyg_ISCEeLzX";
+        let connectedRoomId = "";
+        let currentData = {
+            passcode: "1234",
+            currency: "ETB",
+            deliveryFee: 150.0,
+            mortalityThreshold: 10,
+            autoApprovePayments: false,
+            telebirrMerchantId: "MERCH99831",
+            cbeAccountNumber: "10001883921",
+            customProductNames: {},
+            batches: [],
+            orders: [],
+            catalogItems: []
+        };
+
+        let activeFilter = 'all';
+
+        // Initialize from localStorage on load if available
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedRoomId = localStorage.getItem('armon_admin_room_id');
+            if (savedRoomId) {
+                document.getElementById('roomIdInput').value = savedRoomId;
+            }
+            if (serverUrl && document.getElementById('serverUrlInput')) {
+                document.getElementById('serverUrlInput').value = serverUrl;
+            }
+            if (apiKey && document.getElementById('apiKeyInput')) {
+                document.getElementById('apiKeyInput').value = apiKey;
+            }
+        });
+
+        // Show Toast Notice
+        function showToast(message, duration = 3000) {
+            const toast = document.getElementById('toast');
+            toast.innerText = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, duration);
+        }
+
+        // Key-Value Cloud Read Helper
+        async function fetchKey(key) {
+            let base = (serverUrl || DEFAULT_SUPABASE_URL).trim();
+            if (!base.endsWith('/')) base += '/';
+
+            const headers = {};
+            if (apiKey) {
+                headers['apikey'] = apiKey;
+                headers['Authorization'] = 'Bearer ' + apiKey;
+            }
+
+            if (base.includes('supabase.co') || base.includes('/rest/v1')) {
+                try {
+                    const res = await fetch(`${base}kv_store?key=eq.${key}&select=value`, { headers });
+                    if (res.ok) {
+                        const json = await res.json();
+                        if (Array.isArray(json) && json.length > 0 && json[0].value) {
+                            return json[0].value;
+                        }
+                    }
+                } catch (e) {
+                    console.log("Supabase table fetch error", e);
+                }
+            }
+
+            try {
+                let directUrl = base + key;
+                if (apiKey && !directUrl.includes('apikey=')) {
+                    directUrl += (directUrl.includes('?') ? '&' : '?') + 'apikey=' + encodeURIComponent(apiKey);
+                }
+                const res = await fetch(directUrl, { headers });
+                if (res.ok) return await res.text();
+            } catch (e) {
+                console.log("Direct HTTP fetch error", e);
+            }
+
+            try {
+                const res = await fetch(DEFAULT_KVDB_URL + key);
+                if (res.ok) return await res.text();
+            } catch (e) {
+                console.log("KVDB fallback fetch error", e);
+            }
+
+            return null;
+        }
+
+        // Key-Value Cloud Write Helper
+        async function postKey(key, valueText) {
+            let base = (serverUrl || DEFAULT_SUPABASE_URL).trim();
+            if (!base.endsWith('/')) base += '/';
+
+            const headers = { 'Content-Type': 'application/json' };
+            if (apiKey) {
+                headers['apikey'] = apiKey;
+                headers['Authorization'] = 'Bearer ' + apiKey;
+            }
+
+            if (base.includes('supabase.co') || base.includes('/rest/v1')) {
+                try {
+                    const res = await fetch(`${base}kv_store`, {
+                        method: 'POST',
+                        headers: { ...headers, 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+                        body: JSON.stringify({ key: key, value: valueText })
+                    });
+                    if (res.ok || res.status === 201 || res.status === 204) return true;
+                } catch (e) {
+                    console.log("Supabase table write error", e);
+                }
+            }
+
+            try {
+                let directUrl = base + key;
+                if (apiKey && !directUrl.includes('apikey=')) {
+                    directUrl += (directUrl.includes('?') ? '&' : '?') + 'apikey=' + encodeURIComponent(apiKey);
+                }
+                const res = await fetch(directUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8', ...headers },
+                    body: valueText
+                });
+                if (res.ok) return true;
+            } catch (e) {
+                console.log("Direct HTTP write error", e);
+            }
+
+            try {
+                const res = await fetch(DEFAULT_KVDB_URL + key, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                    body: valueText
+                });
+                return res.ok;
+            } catch (e) {
+                console.log("KVDB fallback write error", e);
+                return false;
+            }
+        }
+
+        // Connect to Room ID
+        async function connectToRoom() {
+            const roomId = document.getElementById('roomIdInput').value.trim();
+            if (!roomId) {
+                showToast("Please enter a valid Sync Room ID");
+                return;
+            }
+
+            const inputUrl = document.getElementById('serverUrlInput').value.trim();
+            const inputKey = document.getElementById('apiKeyInput').value.trim();
+
+            if (inputUrl) {
+                serverUrl = inputUrl;
+                localStorage.setItem('armon_admin_server_url', serverUrl);
+            }
+            if (inputKey !== undefined) {
+                apiKey = inputKey;
+                localStorage.setItem('armon_admin_api_key', apiKey);
+            }
+
+            document.getElementById('connectBtnText').innerText = "Loading data...";
+            document.getElementById('connectSpinner').classList.remove('hidden');
+            document.getElementById('connectBtn').disabled = true;
+
+            connectedRoomId = roomId;
+            const success = await fetchRemoteData(false);
+
+            document.getElementById('connectBtnText').innerText = "Connect & Load Data";
+            document.getElementById('connectSpinner').classList.add('hidden');
+            document.getElementById('connectBtn').disabled = false;
+
+            if (success) {
+                localStorage.setItem('armon_admin_room_id', roomId);
+                document.getElementById('connectionOverlay').classList.add('hidden');
+                document.getElementById('mainWorkspace').classList.remove('hidden');
+                document.getElementById('connectedRoomLabel').innerText = roomId;
+                document.getElementById('syncStatusText').innerText = "Synchronized";
+                showToast(`Connected to room: ${roomId}`);
+                renderAll();
+            } else {
+                const initialize = confirm(`The room '${roomId}' is not yet initialized with farm settings on the cloud. Would you like to initialize it with system defaults?`);
+                if (initialize) {
+                    await initializeRoomWithDefaults(roomId);
+                } else {
+                    connectedRoomId = "";
+                }
+            }
+        }
+
+        // Initialize newly created room with default schema
+        async function initializeRoomWithDefaults(roomId) {
+            currentData = {
+                passcode: "1234",
+                currency: "ETB",
+                deliveryFee: 150.0,
+                mortalityThreshold: 10,
+                autoApprovePayments: false,
+                telebirrMerchantId: "MERCH77215",
+                cbeAccountNumber: "100014882991",
+                customProductNames: {
+                    "fresh_eggs": "Fresh Premium Eggs",
+                    "brown_eggs": "Organic Brown Eggs",
+                    "white_eggs": "White Farm Eggs",
+                    "hatching_eggs": "Fertile Hatching Eggs",
+                    "broiler_chicken": "Broiler Chicken",
+                    "day_old_chicks": "Day-Old Chicks"
+                },
+                batches: [
+                    { id: 1, breed: "Bovans Brown", count: 1200, ageWeeks: 22, dailyFeedKg: 145.0, healthStatus: "health_good", vaccinationDate: "2026-07-01", totalMortality: 5 },
+                    { id: 2, breed: "Lohmann LSL White", count: 800, ageWeeks: 19, dailyFeedKg: 92.5, healthStatus: "health_monitoring", vaccinationDate: "2026-07-10", totalMortality: 12 }
+                ],
+                orders: [],
+                catalogItems: [
+                    { id: "fresh_eggs", breedKey: "breed_eggs", descKey: "breed_eggs_desc", price: 280.00, stockQuantity: 150, ageWeeks: 0, weightKg: 1.8 },
+                    { id: "brown_eggs", breedKey: "breed_brown_eggs", descKey: "breed_brown_eggs_desc", price: 150.00, stockQuantity: 200, ageWeeks: 0, weightKg: 0.9 },
+                    { id: "white_eggs", breedKey: "breed_white_eggs", descKey: "breed_white_eggs_desc", price: 140.00, stockQuantity: 250, ageWeeks: 0, weightKg: 0.9 },
+                    { id: "hatching_eggs", breedKey: "breed_hatching_eggs", descKey: "breed_hatching_eggs_desc", price: 300.00, stockQuantity: 80, ageWeeks: 0, weightKg: 0.75 },
+                    { id: "broiler_chicken", breedKey: "breed_broiler", descKey: "breed_broiler_desc", price: 650.00, stockQuantity: 120, ageWeeks: 0, weightKg: 2.2 },
+                    { id: "day_old_chicks", breedKey: "breed_chicks", descKey: "breed_chicks_desc", price: 85.00, stockQuantity: 300, ageWeeks: 0, weightKg: 0.05 }
+                ]
+            };
+
+            const success = await pushConfigData(roomId, currentData);
+            if (success) {
+                localStorage.setItem('armon_admin_room_id', roomId);
+                document.getElementById('connectionOverlay').classList.add('hidden');
+                document.getElementById('mainWorkspace').classList.remove('hidden');
+                document.getElementById('connectedRoomLabel').innerText = roomId;
+                document.getElementById('syncStatusText').innerText = "Synchronized";
+                showToast(`Initialized & Connected to room: ${roomId}`);
+                renderAll();
+            } else {
+                alert("Failed to initialize default room config. Please check your internet connection.");
+            }
+        }
+
+        // Disconnect Room
+        function disconnect() {
+            connectedRoomId = "";
+            document.getElementById('connectionOverlay').classList.remove('hidden');
+            document.getElementById('mainWorkspace').classList.add('hidden');
+            document.getElementById('syncStatusText').innerText = "Not Connected";
+        }
+
+        // Fetch Remote Data
+        async function fetchRemoteData(triggerUIRender = true) {
+            if (!connectedRoomId) return false;
+            
+            setSavingIndicator(true);
+            try {
+                // Read global configs
+                const configText = await fetchKey(`config_${connectedRoomId}`);
+                if (!configText) {
+                    setSavingIndicator(false);
+                    return false;
+                }
+                
+                // Read customer orders
+                let remoteOrders = [];
+                try {
+                    const ordersText = await fetchKey(`orders_${connectedRoomId}`);
+                    if (ordersText) {
+                        remoteOrders = JSON.parse(ordersText);
+                    }
+                } catch (e) {
+                    console.log("No remote orders yet or empty JSON");
+                }
+
+                currentData = JSON.parse(configText);
+                
+                // Merge remote customer orders into current config database if they exist
+                if (remoteOrders && Array.isArray(remoteOrders)) {
+                    const mergedOrders = [...currentData.orders];
+                    remoteOrders.forEach(remoteOrd => {
+                        const index = mergedOrders.findIndex(o => o.id === remoteOrd.id);
+                        if (index !== -1) {
+                            mergedOrders[index] = remoteOrd;
+                        } else {
+                            mergedOrders.push(remoteOrd);
+                        }
+                    });
+                    currentData.orders = mergedOrders;
+                }
+
+                setSavingIndicator(false);
+                if (triggerUIRender) {
+                    renderAll();
+                    showToast("Remote data loaded!");
+                }
+                return true;
+            } catch (err) {
+                console.error(err);
+                setSavingIndicator(false);
+                if (triggerUIRender) showToast("Failed to fetch remote data.", 5000);
+                return false;
+            }
+        }
+
+        // Push Configuration back to cloud
+        async function pushConfigData(roomId, data) {
+            setSavingIndicator(true);
+            try {
+                const ok = await postKey(`config_${roomId}`, JSON.stringify(data));
+                setSavingIndicator(false);
+                return ok;
+            } catch (err) {
+                console.error(err);
+                setSavingIndicator(false);
+                return false;
+            }
+        }
+
+        // Push standalone customer orders to isolated orders key
+        async function pushOrdersData(roomId, ordersList) {
+            try {
+                await postKey(`orders_${roomId}`, JSON.stringify(ordersList));
+            } catch (err) {
+                console.error("Failed to sync customer orders key", err);
+            }
+        }
+
+        function setSavingIndicator(isSaving) {
+            const dot = document.getElementById('syncDot');
+            const ping = document.getElementById('syncDotPing');
+            const label = document.getElementById('syncStatusText');
+
+            if (isSaving) {
+                dot.className = "relative inline-flex rounded-full h-2 w-2 bg-amber-500";
+                ping.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75";
+                label.innerText = "Syncing...";
+            } else {
+                dot.className = "relative inline-flex rounded-full h-2 w-2 bg-emerald-500";
+                ping.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75";
+                label.innerText = "Synchronized";
+            }
+        }
+
+        // Save All changes & Trigger full backup push
+        async function pushAllChanges() {
+            const success = await pushConfigData(connectedRoomId, currentData);
+            if (success) {
+                showToast("System changes pushed to cloud!");
+                renderAll();
+            } else {
+                showToast("Push failed! Please check your network connection.", 5000);
+            }
+        }
+
+        // isolated Order list save (updates both config backup and independent key)
+        async function syncAllOrdersToSharedBucket() {
+            setSavingIndicator(true);
+            const success = await pushConfigData(connectedRoomId, currentData);
+            await pushOrdersData(connectedRoomId, currentData.orders);
+            setSavingIndicator(false);
+            if (success) {
+                showToast("Order modifications synced to cloud!");
+                renderAll();
+            } else {
+                showToast("Orders push failed. Check connection.", 5000);
+            }
+        }
+
+        // Render UI
+        function renderAll() {
+            renderDashboard();
+            renderOrders();
+            renderBatches();
+            renderCatalog();
+            renderSettingsInputs();
+        }
+
+        // Tab navigation switching
+        function switchTab(tabName) {
+            const tabs = ['dashboard', 'orders', 'batches', 'catalog', 'settings'];
+            tabs.forEach(t => {
+                document.getElementById(`sec-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).className = "flex items-center space-x-3 px-4 py-3 rounded-xl font-semibold text-sm transition duration-150 whitespace-nowrap text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 w-full";
+            });
+
+            document.getElementById(`sec-${tabName}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabName}`).className = "flex items-center space-x-3 px-4 py-3 rounded-xl font-semibold text-sm transition duration-150 whitespace-nowrap bg-amber-500/10 text-amber-400 border border-amber-500/20 w-full";
+        }
+
+        // Render Dashboard tab
+        function renderDashboard() {
+            // Stats
+            const approvedOrders = currentData.orders.filter(o => o.paymentStatus === 'approved');
+            const totalRevenue = approvedOrders.reduce((acc, o) => acc + o.totalAmount, 0);
+            
+            document.getElementById('statRevenue').innerText = `${totalRevenue.toFixed(2)} ${currentData.currency}`;
+            document.getElementById('statOrders').innerText = `${approvedOrders.length} / ${currentData.orders.length}`;
+            
+            const totalPoultry = currentData.batches.reduce((acc, b) => acc + b.count, 0);
+            document.getElementById('statPoultry').innerText = `${totalPoultry} birds`;
+
+            const totalInitialFlock = currentData.batches.reduce((acc, b) => acc + b.count + b.totalMortality, 0);
+            const totalDeaths = currentData.batches.reduce((acc, b) => acc + b.totalMortality, 0);
+            const avgMortality = totalInitialFlock > 0 ? (totalDeaths / totalInitialFlock) * 100 : 0.0;
+            document.getElementById('statMortality').innerText = `${avgMortality.toFixed(1)}%`;
+
+            // Check if threshold exceeded
+            let exceedsThreshold = false;
+            currentData.batches.forEach(b => {
+                const initSize = b.count + b.totalMortality;
+                const rate = initSize > 0 ? (b.totalMortality / initSize) * 100 : 0;
+                if (rate > currentData.mortalityThreshold) {
+                    exceedsThreshold = true;
+                }
+            });
+
+            if (exceedsThreshold) {
+                document.getElementById('mortalityAlarmBanner').classList.remove('hidden');
+            } else {
+                document.getElementById('mortalityAlarmBanner').classList.add('hidden');
+            }
+
+            // Quick Info fields
+            document.getElementById('quickPasscode').innerText = currentData.passcode;
+            document.getElementById('quickDeliveryFee').innerText = `${currentData.deliveryFee.toFixed(2)} ${currentData.currency}`;
+            document.getElementById('quickTelebirr').innerText = currentData.telebirrMerchantId || "Not Configured";
+            document.getElementById('quickCbe').innerText = currentData.cbeAccountNumber || "Not Configured";
+
+            // Pending badge
+            const pendingCount = currentData.orders.filter(o => o.paymentStatus === 'pending').length;
+            const badge = document.getElementById('pendingOrdersBadge');
+            if (pendingCount > 0) {
+                badge.innerText = pendingCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // Render Orders tab
+        function renderOrders() {
+            const body = document.getElementById('ordersTableBody');
+            body.innerHTML = '';
+
+            let filtered = currentData.orders;
+            if (activeFilter !== 'all') {
+                filtered = currentData.orders.filter(o => o.paymentStatus === activeFilter);
+            }
+
+            // Search query
+            const searchQ = document.getElementById('orderSearch').value.toLowerCase().trim();
+            if (searchQ) {
+                filtered = filtered.filter(o => 
+                    o.customerName.toLowerCase().includes(searchQ) || 
+                    o.customerPhone.includes(searchQ) ||
+                    o.transactionId.toLowerCase().includes(searchQ)
+                );
+            }
+
+            if (filtered.length === 0) {
+                document.getElementById('noOrdersMessage').classList.remove('hidden');
+            } else {
+                document.getElementById('noOrdersMessage').classList.add('hidden');
+            }
+
+            // Sort by latest timestamp first
+            filtered.sort((a,b) => b.timestamp - a.timestamp);
+
+            filtered.forEach(o => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-900/30 transition duration-150 border-b border-slate-850";
+
+                let statusBadgeColor = "bg-yellow-500/10 text-yellow-400 border border-yellow-500/20";
+                if (o.paymentStatus === 'approved') statusBadgeColor = "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                if (o.paymentStatus === 'rejected') statusBadgeColor = "bg-red-500/10 text-red-400 border border-red-500/20";
+
+                const dateString = new Date(o.timestamp).toLocaleString();
+
+                tr.innerHTML = `
+                    <td class="p-4">
+                        <div class="font-bold text-slate-100">${o.customerName}</div>
+                        <div class="text-xs text-slate-400 font-mono mt-0.5">${o.customerPhone}</div>
+                        <div class="text-[11px] text-slate-500 mt-1">${o.deliveryAddress}</div>
+                    </td>
+                    <td class="p-4">
+                        <div class="text-slate-200 text-xs font-semibold leading-relaxed max-w-xs">${o.itemsDescription}</div>
+                        <div class="font-extrabold text-amber-400 mt-1.5 font-mono text-xs">${o.totalAmount.toFixed(2)} ${currentData.currency}</div>
+                    </td>
+                    <td class="p-4">
+                        <div class="text-xs text-slate-300 font-bold uppercase tracking-wider">${o.paymentMethod.replace('_', ' ')}</div>
+                        <div class="text-xs text-slate-400 font-mono mt-1 select-all bg-slate-950 px-2 py-1 rounded border border-slate-800 inline-block">${o.transactionId || "N/A"}</div>
+                        <div class="text-[10px] text-slate-500 mt-1 font-mono">${dateString}</div>
+                    </td>
+                    <td class="p-4">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide inline-block ${statusBadgeColor}">
+                            ${o.paymentStatus}
+                        </span>
+                    </td>
+                    <td class="p-4 text-right">
+                        <div class="flex items-center justify-end space-x-1.5">
+                            ${o.paymentStatus === 'pending' ? `
+                                <button onclick="setOrderStatus('${o.id}', 'approved')" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 p-1.5 rounded-lg transition" title="Approve Order">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                                </button>
+                                <button onclick="setOrderStatus('${o.id}', 'rejected')" class="bg-red-500/10 hover:bg-red-500/20 text-red-400 p-1.5 rounded-lg border border-red-500/20 transition" title="Reject Order">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                </button>
+                            ` : ''}
+                            <button onclick="deleteOrder('${o.id}')" class="bg-slate-800 hover:bg-red-950 hover:text-red-400 text-slate-400 p-1.5 rounded-lg border border-slate-700 hover:border-red-900/50 transition" title="Delete Log">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-4v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                body.appendChild(tr);
+            });
+        }
+
+        function filterOrders(filter) {
+            activeFilter = filter;
+            const filters = ['all', 'pending', 'approved', 'rejected'];
+            filters.forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (f === filter) {
+                    btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition duration-150";
+                } else {
+                    btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-400 hover:text-slate-200 transition duration-150";
+                }
+            });
+            renderOrders();
+        }
+
+        function searchOrders() {
+            renderOrders();
+        }
+
+        async function setOrderStatus(orderId, status) {
+            const index = currentData.orders.findIndex(o => o.id === orderId);
+            if (index !== -1) {
+                currentData.orders[index].paymentStatus = status;
+                await syncAllOrdersToSharedBucket();
+            }
+        }
+
+        async function deleteOrder(orderId) {
+            if (confirm("Are you sure you want to permanently delete this order log from cloud backups?")) {
+                currentData.orders = currentData.orders.filter(o => o.id !== orderId);
+                await syncAllOrdersToSharedBucket();
+            }
+        }
+
+        // Render Chicken Batches tab
+        function renderBatches() {
+            const container = document.getElementById('batchesContainer');
+            container.innerHTML = '';
+
+            currentData.batches.forEach(b => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between space-y-4 relative overflow-hidden";
+
+                const initSize = b.count + b.totalMortality;
+                const mortalityRate = initSize > 0 ? (b.totalMortality / initSize) * 100 : 0.0;
+                
+                let healthLabel = "Healthy";
+                let healthColor = "text-emerald-400 bg-emerald-500/10 border-emerald-500/20";
+                if (b.healthStatus === 'health_monitoring') {
+                    healthLabel = "Monitoring";
+                    healthColor = "text-yellow-400 bg-yellow-500/10 border-yellow-500/20";
+                } else if (b.healthStatus === 'health_critical') {
+                    healthLabel = "Critical Care";
+                    healthColor = "text-red-400 bg-red-500/10 border-red-500/20";
+                }
+
+                // Threshold alarm check for single batch
+                const isAlarmed = mortalityRate > currentData.mortalityThreshold;
+                const alarmedBorder = isAlarmed ? "border-red-500/30 shadow-red-950/20 shadow-xl" : "border-slate-800";
+                if (isAlarmed) card.className = `bg-slate-900 border ${alarmedBorder} rounded-2xl p-5 shadow-lg flex flex-col justify-between space-y-4 relative overflow-hidden`;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-lg font-bold text-slate-100">${b.breed}</h4>
+                            <span class="px-2.5 py-0.5 text-[10px] rounded-full border font-bold uppercase tracking-wider ${healthColor}">
+                                ${healthLabel}
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 font-semibold mt-1">Batch ID: #${b.id}</p>
+
+                        <div class="grid grid-cols-2 gap-3 mt-4 text-xs font-medium">
+                            <div class="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
+                                <span class="text-[10px] text-slate-500 block">Flock Count</span>
+                                <span class="font-bold text-slate-200 mt-0.5 inline-block font-mono text-base">${b.count} birds</span>
+                            </div>
+                            <div class="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
+                                <span class="text-[10px] text-slate-500 block">Age</span>
+                                <span class="font-bold text-slate-200 mt-0.5 inline-block font-mono text-base">${b.ageWeeks} weeks</span>
+                            </div>
+                            <div class="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
+                                <span class="text-[10px] text-slate-500 block">Feed / Day</span>
+                                <span class="font-bold text-slate-200 mt-0.5 inline-block font-mono text-sm">${b.dailyFeedKg.toFixed(1)} Kg</span>
+                            </div>
+                            <div class="bg-slate-950/60 p-2 rounded-xl border border-slate-850">
+                                <span class="text-[10px] text-slate-500 block">Losses (Mortality)</span>
+                                <span class="font-bold ${isAlarmed ? 'text-red-400' : 'text-slate-300'} mt-0.5 inline-block font-mono text-sm">${b.totalMortality} (${mortalityRate.toFixed(1)}%)</span>
+                            </div>
+                        </div>
+
+                        <div class="text-[11px] text-slate-500 mt-4 flex items-center">
+                            <svg class="w-3.5 h-3.5 text-slate-500 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <span>Last Vaccination: <b>${b.vaccinationDate || 'No record'}</b></span>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-800/60 flex items-center justify-between gap-2">
+                        <!-- Fast Increment Losses -->
+                        <div class="flex items-center space-x-1">
+                            <button onclick="changeMortality(${b.id}, 1)" class="px-2.5 py-1 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-lg text-xs font-bold transition">
+                                +1 Loss
+                            </button>
+                            <button onclick="changeMortality(${b.id}, 5)" class="px-2.5 py-1 bg-red-500/15 hover:bg-red-500/30 text-red-400 border border-red-500/20 rounded-lg text-xs font-bold transition">
+                                +5
+                            </button>
+                        </div>
+
+                        <!-- Delete Batch -->
+                        <button onclick="deleteBatch(${b.id})" class="text-xs text-slate-500 hover:text-red-400 font-semibold px-2 py-1 hover:bg-red-500/5 rounded transition">
+                            Remove
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function openAddBatchModal() {
+            document.getElementById('addBatchModal').classList.remove('hidden');
+            // Set current date as default vaccination date
+            document.getElementById('newBatchVaccine').value = new Date().toISOString().substring(0, 10);
+        }
+
+        function closeAddBatchModal() {
+            document.getElementById('addBatchModal').classList.add('hidden');
+        }
+
+        async function submitNewBatch() {
+            const breed = document.getElementById('newBatchBreed').value.trim();
+            const count = parseInt(document.getElementById('newBatchCount').value);
+            const age = parseInt(document.getElementById('newBatchAge').value);
+            const feed = parseFloat(document.getElementById('newBatchFeed').value);
+            const health = document.getElementById('newBatchHealth').value;
+            const vaccine = document.getElementById('newBatchVaccine').value;
+
+            if (!breed || isNaN(count) || isNaN(age) || isNaN(feed)) {
+                alert("Please fill out all numeric flock attributes.");
+                return;
+            }
+
+            const newId = currentData.batches.length > 0 ? Math.max(...currentData.batches.map(b => b.id)) + 1 : 1;
+            const newBatch = {
+                id: newId,
+                breed: breed,
+                count: count,
+                ageWeeks: age,
+                dailyFeedKg: feed,
+                healthStatus: health,
+                vaccinationDate: vaccine,
+                totalMortality: 0
+            };
+
+            currentData.batches.push(newBatch);
+            closeAddBatchModal();
+            await pushAllChanges();
+        }
+
+        async function changeMortality(batchId, increment) {
+            const index = currentData.batches.findIndex(b => b.id === batchId);
+            if (index !== -1) {
+                const batch = currentData.batches[index];
+                if (batch.count >= increment) {
+                    batch.count -= increment;
+                    batch.totalMortality += increment;
+                    await pushAllChanges();
+                } else {
+                    alert("Not enough birds remaining in this flock!");
+                }
+            }
+        }
+
+        async function deleteBatch(batchId) {
+            if (confirm("Are you sure you want to delete this flock batch record?")) {
+                currentData.batches = currentData.batches.filter(b => b.id !== batchId);
+                await pushAllChanges();
+            }
+        }
+
+        // Render Product Catalog tab
+        function renderCatalog() {
+            const container = document.getElementById('catalogContainer');
+            container.innerHTML = '';
+
+            const defaultNames = {
+                "fresh_eggs": "Fresh Premium Eggs",
+                "brown_eggs": "Organic Brown Eggs",
+                "white_eggs": "White Farm Eggs",
+                "hatching_eggs": "Fertile Hatching Eggs",
+                "broiler_chicken": "Broiler Chicken",
+                "day_old_chicks": "Day-Old Chicks"
+            };
+
+            currentData.catalogItems.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-md space-y-4";
+
+                const overrideName = currentData.customProductNames[item.id] || defaultNames[item.id] || item.id;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs uppercase tracking-wider font-extrabold text-slate-500 font-mono">Product Reference ID: ${item.id}</span>
+                            <span class="w-3.5 h-3.5 rounded-full bg-amber-500/25 border border-amber-500/40 flex items-center justify-center text-[8px] text-amber-300">✔</span>
+                        </div>
+                        <div class="mt-2">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Display Product Name</label>
+                            <input type="text" id="cat-name-${item.id}" value="${overrideName}" onchange="updateCatalogItemName('${item.id}', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-100 font-bold text-sm focus:outline-none focus:border-amber-500 transition mt-1">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Price per unit (${currentData.currency})</label>
+                            <input type="number" step="0.01" id="cat-price-${item.id}" value="${item.price}" onchange="updateCatalogItemNumber('${item.id}', 'price', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-200 font-semibold font-mono text-sm mt-1 focus:outline-none focus:border-amber-500 transition">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Stock Quantity (In-App)</label>
+                            <input type="number" id="cat-stock-${item.id}" value="${item.stockQuantity}" onchange="updateCatalogItemNumber('${item.id}', 'stockQuantity', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-200 font-semibold font-mono text-sm mt-1 focus:outline-none focus:border-amber-500 transition">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Age / Maturity (Weeks)</label>
+                            <input type="number" id="cat-age-${item.id}" value="${item.ageWeeks}" onchange="updateCatalogItemNumber('${item.id}', 'ageWeeks', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-200 font-semibold font-mono text-sm mt-1 focus:outline-none focus:border-amber-500 transition font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">Weight (Kg)</label>
+                            <input type="number" step="0.01" id="cat-weight-${item.id}" value="${item.weightKg}" onchange="updateCatalogItemNumber('${item.id}', 'weightKg', this.value)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-slate-200 font-semibold font-mono text-sm mt-1 focus:outline-none focus:border-amber-500 transition font-mono">
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function updateCatalogItemName(itemId, value) {
+            const name = value.trim();
+            if (name) {
+                currentData.customProductNames[itemId] = name;
+                await pushAllChanges();
+            }
+        }
+
+        async function updateCatalogItemNumber(itemId, field, value) {
+            const parsed = parseFloat(value);
+            if (!isNaN(parsed)) {
+                const index = currentData.catalogItems.findIndex(item => item.id === itemId);
+                if (index !== -1) {
+                    if (field === 'price') currentData.catalogItems[index].price = parsed;
+                    if (field === 'stockQuantity') currentData.catalogItems[index].stockQuantity = parseInt(parsed);
+                    if (field === 'ageWeeks') currentData.catalogItems[index].ageWeeks = parseInt(parsed);
+                    if (field === 'weightKg') currentData.catalogItems[index].weightKg = parsed;
+                    
+                    await pushAllChanges();
+                }
+            }
+        }
+
+        // Render Settings Inputs
+        function renderSettingsInputs() {
+            document.getElementById('configPasscode').value = currentData.passcode;
+            document.getElementById('configCurrency').value = currentData.currency;
+            document.getElementById('configDeliveryFee').value = currentData.deliveryFee;
+            document.getElementById('configMortalityThreshold').value = currentData.mortalityThreshold;
+            document.getElementById('configTelebirr').value = currentData.telebirrMerchantId;
+            document.getElementById('configCbe').value = currentData.cbeAccountNumber;
+            document.getElementById('configAutoApprove').checked = currentData.autoApprovePayments;
+        }
+
+        async function saveConfigSettings() {
+            const passcode = document.getElementById('configPasscode').value.trim();
+            const currency = document.getElementById('configCurrency').value.trim();
+            const deliveryFee = parseFloat(document.getElementById('configDeliveryFee').value);
+            const mortalityThreshold = parseInt(document.getElementById('configMortalityThreshold').value);
+            const telebirr = document.getElementById('configTelebirr').value.trim();
+            const cbe = document.getElementById('configCbe').value.trim();
+            const autoApprove = document.getElementById('configAutoApprove').checked;
+
+            if (!passcode || !currency || isNaN(deliveryFee) || isNaN(mortalityThreshold)) {
+                alert("Please make sure all basic configuration variables are filled correctly.");
+                return;
+            }
+
+            currentData.passcode = passcode;
+            currentData.currency = currency;
+            currentData.deliveryFee = deliveryFee;
+            currentData.mortalityThreshold = mortalityThreshold;
+            currentData.telebirrMerchantId = telebirr;
+            currentData.cbeAccountNumber = cbe;
+            currentData.autoApprovePayments = autoApprove;
+
+            await pushAllChanges();
+            showToast("System configurations saved & backed up!");
+        }
+
+        // Download Self standalone file
+        function downloadSelf() {
+            // Get current full file contents as string and prompt download
+            const htmlContent = document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `armon_admin_portal_${connectedRoomId || 'console'}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast("Admin Portal webpage downloaded!");
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "Armon Egg Farm",
+  "description": "A modern, professional egg poultry farm management and customer sales application. Fully supporting English, Afaan Oromoo, and Amharic. Includes an automated mobile payment simulator system, egg price editor, and active farm batch mortality trackers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
